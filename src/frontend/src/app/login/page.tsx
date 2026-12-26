@@ -6,13 +6,13 @@ import { KeyRound } from "lucide-react";
 import { useAppDispatch } from "@/store/hooks";
 import { setAccessToken, setUser } from "@/store/authSlice";
 import { medcenterApi, useLazyGetCurrentUserQuery, useLoginMutation } from "@/store/medcenterApi";
-import type { ErrorResponse } from "@/types/api";
+import { UserRole, type ErrorResponse } from "@/types/api";
 
 const DEMO_ACCOUNTS = [
-  { label: "Пацієнт", email: "patient1@medcenter.local" },
-  { label: "Реєстратор", email: "registrar@medcenter.local" },
-  { label: "Лікар", email: "doctor.cardio1@medcenter.local" },
-  { label: "Керівник", email: "manager@medcenter.local" },
+  { label: "Пацієнт", email: "patient1@medcenter.local", role: UserRole.Patient },
+  { label: "Реєстратор", email: "registrar@medcenter.local", role: UserRole.Registrar },
+  { label: "Лікар", email: "doctor.cardio1@medcenter.local", role: UserRole.Doctor },
+  { label: "Керівник", email: "manager@medcenter.local", role: UserRole.ClinicManager },
 ];
 
 export default function LoginPage() {
@@ -35,8 +35,8 @@ export default function LoginPage() {
       const user = await fetchMe().unwrap();
       dispatch(setUser(user));
 
-      if (user.role === "Doctor") router.push("/doctor");
-      else if (user.role === "ClinicManager") router.push("/analytics");
+      if (user.role === UserRole.Doctor) router.push("/doctor");
+      else if (user.role === UserRole.ClinicManager) router.push("/analytics");
       else router.push("/booking");
     } catch (err: unknown) {
       const apiErr = (err as { data?: ErrorResponse })?.data;
@@ -51,8 +51,8 @@ export default function LoginPage() {
           <KeyRound className="h-6 w-6" />
         </div>
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Автентифікація MedCenter</h1>
-          <p className="text-xs text-slate-500">RS256 JWT + httpOnly Refresh Cookie</p>
+          <h1 className="text-xl font-bold text-slate-900">Вхід у MedCenter</h1>
+          <p className="text-xs text-slate-500">Захищена авторизація персоналу та пацієнтів</p>
         </div>
       </div>
 
@@ -104,7 +104,7 @@ export default function LoginPage() {
       </form>
 
       <div className="mt-6 border-t border-slate-100 pt-4">
-        <p className="mb-2 text-xs font-medium text-slate-500">Демо-обліковки (seed_demo):</p>
+        <p className="mb-2 text-xs font-medium text-slate-500">Швидкий вхід (демо-акаунти):</p>
         <div className="grid grid-cols-2 gap-2">
           {DEMO_ACCOUNTS.map((acc) => (
             <button
@@ -114,7 +114,7 @@ export default function LoginPage() {
                 setEmail(acc.email);
                 setPassword("MedCenter2026!");
               }}
-              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50"
+              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-left text-xs transition hover:border-medical-300 hover:bg-slate-50"
             >
               <div className="font-semibold text-slate-800">{acc.label}</div>
               <div className="truncate text-[11px] text-slate-500">{acc.email}</div>

@@ -6,7 +6,7 @@ from typing import Any
 
 from rest_framework import serializers
 
-from apps.clinic.models import Department, Doctor, Room
+from apps.clinic.models import Department, Doctor, Patient, Room
 from apps.common.serializers import StrictDTOMixin
 
 
@@ -26,11 +26,19 @@ class CreateDepartmentSerializer(StrictDTOMixin, serializers.Serializer):
 
 class RoomSerializer(serializers.ModelSerializer[Room]):
     department_id = serializers.UUIDField(read_only=True)
+    department_name = serializers.CharField(source="department.name", read_only=True)
 
     class Meta:
         model = Room
-        fields = ["id", "room_number", "department_id", "floor", "is_active"]
-        read_only_fields = ["id", "department_id", "is_active"]
+        fields = ["id", "room_number", "department_id", "department_name", "floor", "is_active"]
+        read_only_fields = ["id", "department_id", "department_name", "is_active"]
+
+
+class PatientSerializer(serializers.ModelSerializer[Patient]):
+    class Meta:
+        model = Patient
+        fields = ["id", "full_name", "phone", "email"]
+        read_only_fields = ["id", "full_name", "phone", "email"]
 
 
 class CreateRoomSerializer(StrictDTOMixin, serializers.Serializer):

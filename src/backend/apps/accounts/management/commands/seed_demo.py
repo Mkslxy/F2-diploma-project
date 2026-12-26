@@ -17,6 +17,7 @@ from apps.common.crypto import encrypt_medical_notes
 from apps.scheduling.models import (
     Appointment,
     AppointmentStatus,
+    AuditActionType,
     AuditLog,
     ScheduleSlot,
     SlotStatus,
@@ -171,23 +172,62 @@ class Command(BaseCommand):
             )
             AuditLog.objects.create(
                 appointment=app,
-                performed_by=manager,
-                action_type="APPOINTMENT_CREATED",
-                new_status=app_status,
+                performed_by=patient_user_1 if idx % 2 == 0 else patient_user_2,
+                action_type=AuditActionType.APPOINTMENT_CREATED,
+                old_status=None,
+                new_status=AppointmentStatus.SCHEDULED,
                 ip_address="127.0.0.1",
                 details={"seed": True},
             )
+            if app_status == AppointmentStatus.COMPLETED:
+                AuditLog.objects.create(
+                    appointment=app,
+                    performed_by=doc_user_1,
+                    action_type=AuditActionType.STATUS_CHANGED,
+                    old_status=AppointmentStatus.SCHEDULED,
+                    new_status=AppointmentStatus.IN_PROGRESS,
+                    ip_address="127.0.0.1",
+                    details={"seed": True},
+                )
+                AuditLog.objects.create(
+                    appointment=app,
+                    performed_by=doc_user_1,
+                    action_type=AuditActionType.STATUS_CHANGED,
+                    old_status=AppointmentStatus.IN_PROGRESS,
+                    new_status=AppointmentStatus.COMPLETED,
+                    ip_address="127.0.0.1",
+                    details={"seed": True},
+                )
+            elif app_status == AppointmentStatus.NO_SHOW:
+                AuditLog.objects.create(
+                    appointment=app,
+                    performed_by=doc_user_1,
+                    action_type=AuditActionType.STATUS_CHANGED,
+                    old_status=AppointmentStatus.SCHEDULED,
+                    new_status=AppointmentStatus.NO_SHOW,
+                    ip_address="127.0.0.1",
+                    details={"seed": True},
+                )
 
         # Book 1 slot for doc2 to demonstrate gap-filling & workload balancing
         doc2_slots = list(ScheduleSlot.objects.filter(doctor=doc2).order_by("start_time")[:2])
         if len(doc2_slots) >= 2:
             doc2_slots[1].status = SlotStatus.BOOKED
             doc2_slots[1].save(update_fields=["status", "updated_at"])
-            Appointment.objects.create(
+            app2 = Appointment.objects.create(
                 slot=doc2_slots[1],
                 patient=patient2,
                 status=AppointmentStatus.SCHEDULED,
                 visit_reason="Первинна консультація кардіолога",
+            )
+            AuditLog.objects.create(
+                appointment=app2,
+                performed_by=manager,
+                action_type=AuditActionType.APPOINTMENT_CREATED,
+                old_status=None,
+                new_status=AppointmentStatus.SCHEDULED,
+                ip_address="127.0.0.1",
+                details={"seed": True},
             )
 
         for doc in (doc1, doc2, doc3):

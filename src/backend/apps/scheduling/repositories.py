@@ -15,6 +15,7 @@ from apps.scheduling.hold_manager import HoldSlotManager
 from apps.scheduling.models import (
     Appointment,
     AppointmentStatus,
+    AuditActionType,
     AuditLog,
     PendingWorkloadSync,
     ScheduleSlot,
@@ -79,7 +80,7 @@ class AppointmentRepository:
                 AuditLog.objects.create(
                     appointment=appointment,
                     performed_by=performed_by,
-                    action_type="APPOINTMENT_CREATED",
+                    action_type=AuditActionType.APPOINTMENT_CREATED,
                     old_status=None,
                     new_status=AppointmentStatus.SCHEDULED,
                     ip_address=client_ip,
@@ -111,7 +112,7 @@ class AppointmentRepository:
                 AuditLog.objects.create(
                     appointment=None,
                     performed_by=performed_by,
-                    action_type="DB_TIMEOUT_ROLLBACK",
+                    action_type=AuditActionType.DB_TIMEOUT_ROLLBACK,
                     ip_address=client_ip,
                     details={"slot_id": str(slot_id), "error": str(exc)},
                 )

@@ -213,7 +213,7 @@ class AuditLogListView(APIView):
 
     def get(self, request: Request) -> Response:
         page, limit = parse_pagination_params(request)
-        qs = AuditLog.objects.all()
+        qs = AuditLog.objects.select_related("performed_by").all()
         action_type = request.query_params.get("action_type")
         if action_type:
             qs = qs.filter(action_type=action_type)

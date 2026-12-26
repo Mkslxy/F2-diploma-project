@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.db.models import Q
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsClinicManager
-from apps.clinic.models import Department, Doctor, Room
+from apps.accounts.permissions import IsClinicManager, IsClinicStaff
+from apps.clinic.models import Department, Doctor, Patient, Room
 from apps.clinic.serializers import (
     CreateDepartmentSerializer,
     CreateDoctorSerializer,
@@ -19,6 +20,7 @@ from apps.clinic.serializers import (
     DepartmentSerializer,
     DoctorSerializer,
     GenerateSlotsRequestSerializer,
+    PatientSerializer,
     RoomSerializer,
 )
 from apps.clinic.services import ClinicStructureService, SlotGeneratorService
@@ -124,3 +126,22 @@ class GenerateDoctorSlotsView(APIView):
             exclude_weekends=data["exclude_weekends"],
         )
         return Response(result, status=status.HTTP_201_CREATED)
+
+
+class PatientListView(APIView):
+    permission_classes = [IsClinicStaff]
+
+    def get(self, request: Request) -> Response:
+        page, limit = parse_pagination_params(request)
+        qs = Patient.objects.all()
+        search = (request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(
+                Q(full_name__icontains=search)
+                | Q(phone__icontains=search)
+                | Q(email__icontains=search)
+            )
+        payload = paginate_items(
+            qs, page, limit, lambda items: PatientSerializer(items, many=True).data
+        )
+        return Response(payload, status=status.HTTP_200_OK)

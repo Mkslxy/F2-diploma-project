@@ -1,13 +1,6 @@
-export type UserRole = "Patient" | "Doctor" | "Registrar" | "ClinicManager";
+import { AppointmentStatus, AuditActionType, SlotStatus, UserRole } from "./enums";
 
-export type SlotStatus = "FREE" | "ON_HOLD" | "BOOKED" | "CANCELLED";
-
-export type AppointmentStatus =
-  | "SCHEDULED"
-  | "IN_PROGRESS"
-  | "COMPLETED"
-  | "CANCELLED"
-  | "NO_SHOW";
+export { AppointmentStatus, AuditActionType, SlotStatus, UserRole };
 
 export interface ErrorResponse {
   error_code: string;
@@ -53,8 +46,16 @@ export interface Room {
   id: string;
   room_number: string;
   department_id: string;
+  department_name?: string;
   floor: number;
   is_active: boolean;
+}
+
+export interface Patient {
+  id: string;
+  full_name: string;
+  phone: string;
+  email: string | null;
 }
 
 export interface Doctor {
@@ -103,6 +104,12 @@ export interface Appointment {
   slot_id: string;
   patient_id: string;
   doctor_id: string;
+  doctor_name?: string;
+  specialty?: string;
+  room_number?: string;
+  patient_name?: string;
+  slot_start_time?: string;
+  slot_end_time?: string;
   status: AppointmentStatus;
   visit_reason: string;
   medical_notes: string | null;
@@ -156,9 +163,11 @@ export interface AuditLogEntry {
   id: string;
   appointment_id: string | null;
   performed_by: string;
-  action_type: string;
-  old_status: string | null;
-  new_status: string | null;
+  performed_by_email?: string;
+  performed_by_role?: UserRole | string;
+  action_type: AuditActionType | string;
+  old_status: AppointmentStatus | null;
+  new_status: AppointmentStatus | null;
   ip_address: string;
   details: Record<string, unknown> | null;
   created_at: string;

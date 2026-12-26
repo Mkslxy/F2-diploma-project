@@ -3,36 +3,45 @@
 import Link from "next/link";
 import { Activity, Calendar, LockKeyhole, Shield, Sparkles, Stethoscope } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
+import { UserRole } from "@/types/enums";
+import { getRoleMeta } from "@/lib/enums";
 
 export default function HomePage() {
   const user = useAppSelector((s) => s.auth.user);
 
   const cards = [
     {
-      title: "3-кроковий онлайн-запис (Hold Slot)",
-      desc: "Атомарне утримання слота в Redis (TTL 420с) + транзакційне бронювання SELECT FOR UPDATE без Double-Booking.",
+      title: "Швидкий онлайн-запис у 3 кроки",
+      desc: "Атомарне тимчасове бронювання слота на 7 хвилин із гарантованим захистом від подвійного запису.",
       href: "/booking",
       icon: Calendar,
     },
     {
-      title: "Евристичне балансування навантаження",
-      desc: "Інтелектуальний підбір слотів найменш завантажених лікарів та усунення порожніх часових вікон (FR-OPT).",
+      title: "Розумний підбір часу візиту",
+      desc: "Автоматичні рекомендації вільних слотів із балансуванням навантаження між лікарями та мінімізацією пауз.",
       href: "/booking",
       icon: Sparkles,
     },
     {
-      title: "Робочий кабінет лікаря (FSM + AES-256)",
-      desc: "Керування життєвим циклом прийому (SCHEDULED -> IN_PROGRESS -> COMPLETED / NO_SHOW) та шифрування нотаток.",
+      title: "Робочий кабінет лікаря",
+      desc: "Контрольоване ведення статусів прийому (Заплановано → Триває прийом → Завершено / Неявка) із захистом нотаток.",
       href: "/doctor",
       icon: Stethoscope,
     },
     {
-      title: "Аналітика, Heatmaps та Audit Logs",
-      desc: "Асинхронно агрегована утилізація робочого часу в Celery, теплові карти клініки та звіт No-Show.",
+      title: "Аналітика, теплові карти та аудит",
+      desc: "Агрегована завантаженість спеціалістів, карта пікових годин, статистика неявок та прозорий журнал подій.",
       href: "/analytics",
       icon: Activity,
     },
   ];
+
+  const workspaceHref =
+    user?.role === UserRole.Doctor
+      ? "/doctor"
+      : user?.role === UserRole.ClinicManager
+      ? "/analytics"
+      : "/booking";
 
   return (
     <div className="space-y-8">
@@ -40,22 +49,22 @@ export default function HomePage() {
         <div className="max-w-3xl space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium">
             <Shield className="h-3.5 w-3.5" />
-            Спеціальність 121 / F2 • MedCenter Distributed MIS
+            Медична інформаційна система • MedCenter
           </div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-4xl">
             Розподілена інформаційно-аналітична система управління медичним центром
           </h1>
           <p className="text-sm text-sky-100 sm:text-base">
-            Єдиний контур оперативного бронювання без колізій паралельного доступу, асинхронної
-            аналітики Celery/Redis та рольового захисту медичних даних.
+            Єдиний простір для точного планування візитів без накладок, управління клінічними
+            прийомами, аналітики навантаження та захисту персональних даних.
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             {user ? (
               <Link
-                href={user.role === "Doctor" ? "/doctor" : user.role === "ClinicManager" ? "/analytics" : "/booking"}
+                href={workspaceHref}
                 className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-medical-900 shadow hover:bg-sky-50"
               >
-                Перейти до робочої панелі ({user.role})
+                Перейти до робочої панелі ({getRoleMeta(user.role).label})
               </Link>
             ) : (
               <Link

@@ -9,6 +9,8 @@ import type { RootState } from "./store";
 import { clearSession, setAccessToken } from "./authSlice";
 import type {
   Appointment,
+  AppointmentStatus,
+  AuditActionType,
   AuditLogEntry,
   CurrentUserResponse,
   Department,
@@ -17,9 +19,11 @@ import type {
   HoldSlotResponse,
   NoShowAnalyticsResponse,
   PaginatedResponse,
+  Patient,
   RecommendedSlot,
   Room,
   ScheduleSlot,
+  SlotStatus,
   TokenObtainRequest,
   TokenObtainResponse,
   WorkloadMetric,
@@ -98,6 +102,13 @@ export const medcenterApi = createApi({
       query: (params) => ({ url: "/doctors", params: params || {} }),
       providesTags: ["Structure"],
     }),
+    getPatients: builder.query<
+      PaginatedResponse<Patient>,
+      { search?: string; page?: number; limit?: number } | void
+    >({
+      query: (params) => ({ url: "/patients", params: params || {} }),
+      providesTags: ["Structure"],
+    }),
     createDoctor: builder.mutation<
       Doctor,
       {
@@ -143,7 +154,7 @@ export const medcenterApi = createApi({
       {
         doctor_id?: string;
         specialty?: string;
-        status?: string;
+        status?: SlotStatus;
         start_date: string;
         end_date: string;
         page?: number;
@@ -171,7 +182,7 @@ export const medcenterApi = createApi({
 
     getAppointments: builder.query<
       PaginatedResponse<Appointment>,
-      { status?: string; doctor_id?: string; page?: number; limit?: number } | void
+      { status?: AppointmentStatus; doctor_id?: string; page?: number; limit?: number } | void
     >({
       query: (params) => ({ url: "/appointments", params: params || {} }),
       providesTags: ["Appointments"],
@@ -181,13 +192,13 @@ export const medcenterApi = createApi({
       { slot_id: string; patient_id: string; visit_reason: string }
     >({
       query: (body) => ({ url: "/appointments", method: "POST", body }),
-      invalidatesTags: ["Slots", "Recommendations", "Appointments", "Analytics"],
+      invalidatesTags: ["Slots", "Recommendations", "Appointments", "Analytics", "AuditLogs"],
     }),
     updateAppointmentStatus: builder.mutation<
       Appointment,
       {
         appointment_id: string;
-        new_status: "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+        new_status: AppointmentStatus;
         medical_notes?: string;
         cancellation_reason?: string;
       }
@@ -232,7 +243,10 @@ export const medcenterApi = createApi({
       query: (params) => ({ url: "/analytics/no-show", params }),
       providesTags: ["Analytics"],
     }),
-    getAuditLogs: builder.query<PaginatedResponse<AuditLogEntry>, { action_type?: string; limit?: number } | void>({
+    getAuditLogs: builder.query<
+      PaginatedResponse<AuditLogEntry>,
+      { action_type?: AuditActionType; limit?: number } | void
+    >({
       query: (params) => ({ url: "/audit-logs", params: params || {} }),
       providesTags: ["AuditLogs"],
     }),
@@ -249,6 +263,7 @@ export const {
   useGetRoomsQuery,
   useCreateRoomMutation,
   useGetDoctorsQuery,
+  useGetPatientsQuery,
   useCreateDoctorMutation,
   useGenerateDoctorSlotsMutation,
   useGetScheduleSlotsQuery,

@@ -11,7 +11,7 @@ from django.core.management import call_command
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from apps.clinic.models import Department
-from apps.scheduling.models import AuditLog
+from apps.scheduling.models import AuditActionType, AuditLog
 
 
 def test_health_check_up_and_redis_down(
@@ -76,10 +76,16 @@ def test_clinical_structure_and_slot_generator(
     assert doc_res.status_code == 201
     new_doc_id = doc_res.json()["id"]
 
-    # List structure endpoints
+    # List structure endpoints (including department_name & patients lookup for clinic staff)
     assert pat_client.get("/api/v1/departments").json()["total"] >= 2
-    assert pat_client.get(f"/api/v1/rooms?department_id={dept_id}").json()["total"] == 1
+    rooms_res = pat_client.get(f"/api/v1/rooms?department_id={dept_id}").json()
+    assert rooms_res["total"] == 1
+    assert rooms_res["items"][0]["department_name"] == "Офтальмологія"
     assert pat_client.get("/api/v1/doctors?specialty=Офтальмолог").json()["total"] == 1
+    assert pat_client.get("/api/v1/patients").status_code == 403
+    reg_patients = auth_client(clinic_users["registrar"]).get("/api/v1/patients?search=Перший")
+    assert reg_patients.status_code == 200
+    assert reg_patients.json()["total"] == 1
 
     monday = date(2027, 1, 4)
     gen_payload = {
@@ -113,7 +119,7 @@ def test_audit_log_immutability_and_manager_access(
 ) -> None:
     log = AuditLog.objects.create(
         performed_by=clinic_users["manager"],
-        action_type="SYSTEM_CHECK",
+        action_type=AuditActionType.SYSTEM_CHECK,
         ip_address="127.0.0.1",
         details={"ok": True},
     )
@@ -130,6 +136,9 @@ def test_audit_log_immutability_and_manager_access(
     res = mgr_client.get("/api/v1/audit-logs")
     assert res.status_code == 200
     assert res.json()["total"] >= 1
+    first_log = res.json()["items"][0]
+    assert first_log["performed_by_email"] == clinic_users["manager"].email
+    assert first_log["performed_by_role"] == "ClinicManager"
 
 
 def test_seed_demo_command_is_idempotent(db: Any) -> None:

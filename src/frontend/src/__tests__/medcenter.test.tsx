@@ -1,12 +1,18 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { makeStore } from "@/store/store";
 import { clearSession, setAccessToken, setUser } from "@/store/authSlice";
 import { HoldTimerBadge } from "@/components/HoldTimerBadge";
 import { AppShell } from "@/components/AppShell";
+import {
+  AuditActionBadge,
+  AuditTransitionCell,
+  RoleBadge,
+} from "@/components/StatusBadge";
 import LoginPage from "@/app/login/page";
 import BookingPage from "@/app/booking/page";
 import AnalyticsDashboardPage from "@/app/analytics/page";
+import { AppointmentStatus, AuditActionType, UserRole } from "@/types/enums";
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn() }),
@@ -21,7 +27,7 @@ describe("MedCenter Frontend Core", () => {
       setUser({
         id: "u1",
         email: "patient@medcenter.local",
-        role: "Patient",
+        role: UserRole.Patient,
         patient_id: "p1",
         doctor_id: null,
         full_name: "Test Patient",
@@ -29,7 +35,7 @@ describe("MedCenter Frontend Core", () => {
     );
 
     expect(store.getState().auth.accessToken).toBe("rs256.jwt.token");
-    expect(store.getState().auth.user?.role).toBe("Patient");
+    expect(store.getState().auth.user?.role).toBe(UserRole.Patient);
 
     store.dispatch(clearSession());
     expect(store.getState().auth.accessToken).toBeNull();
@@ -62,7 +68,7 @@ describe("MedCenter Frontend Core", () => {
       setUser({
         id: "u2",
         email: "patient@medcenter.local",
-        role: "Patient",
+        role: UserRole.Patient,
         patient_id: "p2",
         doctor_id: null,
         full_name: "Patient Two",
@@ -80,7 +86,9 @@ describe("MedCenter Frontend Core", () => {
     expect(screen.getByText("Онлайн-запис")).toBeInTheDocument();
     expect(screen.queryByText("Структура & Аудит")).not.toBeInTheDocument();
     expect(
-      screen.getByText("Аналітика завантаженості доступна ролям Doctor та ClinicManager.")
+      screen.getByText(
+        "Аналітика завантаженості доступна лише для ролей «Лікар» та «Керівник клініки»."
+      )
     ).toBeInTheDocument();
 
     const anonStore = makeStore();
@@ -92,5 +100,27 @@ describe("MedCenter Frontend Core", () => {
     expect(
       screen.getByText("Для перегляду розкладу та бронювання необхідно увійти в систему.")
     ).toBeInTheDocument();
+  });
+
+  it("renders localized enum badges and clean audit transitions without raw codes", () => {
+    render(
+      <div>
+        <RoleBadge role={UserRole.ClinicManager} />
+        <AuditActionBadge action={AuditActionType.STATUS_CHANGED} />
+        <AuditTransitionCell
+          oldStatus={AppointmentStatus.IN_PROGRESS}
+          newStatus={AppointmentStatus.COMPLETED}
+        />
+        <AuditTransitionCell oldStatus={null} newStatus={AppointmentStatus.SCHEDULED} />
+      </div>
+    );
+
+    expect(screen.getByText("Керівник клініки")).toBeInTheDocument();
+    expect(screen.getByText("Зміна статусу")).toBeInTheDocument();
+    expect(screen.getByText("Триває прийом")).toBeInTheDocument();
+    expect(screen.getByText("Завершено")).toBeInTheDocument();
+    expect(screen.getByText("Заплановано")).toBeInTheDocument();
+    expect(screen.queryByText("STATUS_CHANGED")).not.toBeInTheDocument();
+    expect(screen.queryByText("— → SCHEDULED")).not.toBeInTheDocument();
   });
 });

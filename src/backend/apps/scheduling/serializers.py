@@ -85,6 +85,12 @@ class AppointmentSerializer(serializers.ModelSerializer[Appointment]):
     slot_id = serializers.UUIDField(read_only=True)
     patient_id = serializers.UUIDField(read_only=True)
     doctor_id = serializers.UUIDField(source="slot.doctor_id", read_only=True)
+    doctor_name = serializers.CharField(source="slot.doctor.full_name", read_only=True)
+    specialty = serializers.CharField(source="slot.doctor.specialty", read_only=True)
+    room_number = serializers.CharField(source="slot.doctor.room_number", read_only=True)
+    patient_name = serializers.CharField(source="patient.full_name", read_only=True)
+    slot_start_time = serializers.DateTimeField(source="slot.start_time", read_only=True)
+    slot_end_time = serializers.DateTimeField(source="slot.end_time", read_only=True)
     medical_notes = serializers.SerializerMethodField()
 
     class Meta:
@@ -94,6 +100,12 @@ class AppointmentSerializer(serializers.ModelSerializer[Appointment]):
             "slot_id",
             "patient_id",
             "doctor_id",
+            "doctor_name",
+            "specialty",
+            "room_number",
+            "patient_name",
+            "slot_start_time",
+            "slot_end_time",
             "status",
             "visit_reason",
             "medical_notes",
@@ -113,6 +125,8 @@ class AppointmentSerializer(serializers.ModelSerializer[Appointment]):
 class AuditLogSerializer(serializers.ModelSerializer[AuditLog]):
     appointment_id = serializers.UUIDField(read_only=True, allow_null=True)
     performed_by = serializers.UUIDField(source="performed_by_id", read_only=True)
+    performed_by_email = serializers.EmailField(source="performed_by.email", read_only=True)
+    performed_by_role = serializers.CharField(source="performed_by.role", read_only=True)
 
     class Meta:
         model = AuditLog
@@ -120,6 +134,8 @@ class AuditLogSerializer(serializers.ModelSerializer[AuditLog]):
             "id",
             "appointment_id",
             "performed_by",
+            "performed_by_email",
+            "performed_by_role",
             "action_type",
             "old_status",
             "new_status",

@@ -16,6 +16,7 @@ from apps.scheduling.hold_manager import HoldSlotManager
 from apps.scheduling.models import (
     Appointment,
     AppointmentStatus,
+    AuditActionType,
     AuditLog,
     ScheduleSlot,
     SlotStatus,
@@ -161,7 +162,7 @@ class AppointmentService:
         AuditLog.objects.create(
             appointment=appointment,
             performed_by=user,
-            action_type="STATUS_CHANGED",
+            action_type=AuditActionType.STATUS_CHANGED,
             old_status=old_status,
             new_status=new_status,
             ip_address=client_ip,
@@ -203,7 +204,7 @@ class AppointmentService:
 
         if current_app.status != AppointmentStatus.SCHEDULED:
             raise ConflictError(
-                "Перенести можна лише прийом у статусі SCHEDULED.",
+                "Перенести можна лише прийом у статусі «Заплановано».",
                 error_code="INVALID_FSM_TRANSITION",
             )
         if str(current_app.slot_id) == str(target_slot_id):
@@ -254,7 +255,7 @@ class AppointmentService:
         AuditLog.objects.create(
             appointment=new_app,
             performed_by=user,
-            action_type="APPOINTMENT_RESCHEDULED",
+            action_type=AuditActionType.APPOINTMENT_RESCHEDULED,
             old_status=old_app_status,
             new_status=AppointmentStatus.SCHEDULED,
             ip_address=client_ip,

@@ -26,6 +26,14 @@ class AppointmentStatus(models.TextChoices):
     NO_SHOW = "NO_SHOW", "Неявка"
 
 
+class AuditActionType(models.TextChoices):
+    APPOINTMENT_CREATED = "APPOINTMENT_CREATED", "Створення запису"
+    STATUS_CHANGED = "STATUS_CHANGED", "Зміна статусу"
+    APPOINTMENT_RESCHEDULED = "APPOINTMENT_RESCHEDULED", "Перенесення запису"
+    DB_TIMEOUT_ROLLBACK = "DB_TIMEOUT_ROLLBACK", "Відкат при збої БД"
+    SYSTEM_CHECK = "SYSTEM_CHECK", "Системна перевірка"
+
+
 class ScheduleSlot(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     doctor = models.ForeignKey(
@@ -119,7 +127,11 @@ class AuditLog(models.Model):
         on_delete=models.RESTRICT,
         related_name="audit_logs",
     )
-    action_type = models.CharField(max_length=50, db_index=True)
+    action_type = models.CharField(
+        max_length=50,
+        choices=AuditActionType.choices,
+        db_index=True,
+    )
     old_status = models.CharField(max_length=20, null=True, blank=True)
     new_status = models.CharField(max_length=20, null=True, blank=True)
     ip_address = models.GenericIPAddressField()

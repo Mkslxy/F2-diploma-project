@@ -110,6 +110,9 @@ def test_happy_path_booking_fsm_and_idor(
     app_data = book_res.json()
     assert app_data["status"] == "SCHEDULED"
     assert app_data["doctor_id"] == str(clinic_users["doctor_1"].id)
+    assert app_data["doctor_name"] == clinic_users["doctor_1"].full_name
+    assert app_data["patient_name"] == patient.full_name
+    assert app_data["slot_start_time"] is not None
     assert lock_redis.get(f"slot:{slot.id}:hold") is None
     assert len(mail.outbox) >= 1
 

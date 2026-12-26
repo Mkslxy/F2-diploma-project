@@ -2,24 +2,25 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Sparkles, AlertTriangle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Sparkles } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
 import {
   useCreateAppointmentMutation,
   useGetDoctorsQuery,
+  useGetPatientsQuery,
   useGetScheduleSlotsQuery,
   useGetSlotRecommendationsQuery,
   useHoldScheduleSlotMutation,
 } from "@/store/medcenterApi";
 import { HoldTimerBadge } from "@/components/HoldTimerBadge";
-import type { ErrorResponse, HoldSlotResponse, ScheduleSlot, SlotStatus } from "@/types/api";
-
-const STATUS_BADGE: Record<SlotStatus, { label: string; classes: string }> = {
-  FREE: { label: "Вільний", classes: "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100" },
-  ON_HOLD: { label: "Утримується", classes: "border-amber-200 bg-amber-50 text-amber-800 opacity-80" },
-  BOOKED: { label: "Зайнятий", classes: "border-sky-200 bg-sky-50 text-sky-800 opacity-75" },
-  CANCELLED: { label: "Скасований", classes: "border-rose-200 bg-rose-50 text-rose-800 opacity-60" },
-};
+import { SlotStatus, UserRole } from "@/types/enums";
+import type { ErrorResponse, HoldSlotResponse, ScheduleSlot } from "@/types/api";
+import {
+  SLOT_STATUS_META,
+  formatDateTimeUk,
+  formatTimeRangeUk,
+  getSlotStatusMeta,
+} from "@/lib/enums";
 
 function todayIso(offsetDays = 0): string {
   const d = new Date();
@@ -39,7 +40,14 @@ export default function BookingPage() {
   const [visitReason, setVisitReason] = useState("");
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
+  const isStaffWithoutPatientProfile =
+    Boolean(user && !user.patient_id && [UserRole.Registrar, UserRole.ClinicManager].includes(user.role));
+
   const { data: doctorsData } = useGetDoctorsQuery({ limit: 50 }, { skip: !user });
+  const { data: patientsData } = useGetPatientsQuery(
+    { limit: 100 },
+    { skip: !isStaffWithoutPatientProfile }
+  );
   const { data: slotsData, isFetching: slotsLoading } = useGetScheduleSlotsQuery(
     {
       doctor_id: doctorId || undefined,
@@ -75,7 +83,10 @@ export default function BookingPage() {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
         <p className="text-slate-600">Для перегляду розкладу та бронювання необхідно увійти в систему.</p>
-        <Link href="/login" className="mt-4 inline-block rounded-xl bg-medical-600 px-5 py-2 text-sm font-semibold text-white">
+        <Link
+          href="/login"
+          className="mt-4 inline-block rounded-xl bg-medical-600 px-5 py-2 text-sm font-semibold text-white"
+        >
           Перейти до входу
         </Link>
       </div>
@@ -85,7 +96,7 @@ export default function BookingPage() {
   const handleSelectAndHold = async (slot: ScheduleSlot) => {
     setFeedback(null);
     if (!effectivePatientId) {
-      setFeedback({ type: "err", text: "Вкажіть UUID пацієнта для реєстратури перед утриманням слота." });
+      setFeedback({ type: "err", text: "Оберіть пацієнта зі списку перед бронюванням слота." });
       return;
     }
     try {
@@ -112,7 +123,7 @@ export default function BookingPage() {
       }).unwrap();
       setFeedback({
         type: "ok",
-        text: "Запис успішно підтверджено (Hard Lock у PostgreSQL + сповіщення Celery)!",
+        text: "Запис успішно підтверджено! Переглянути або змінити візит можна в розділі «Візити».",
       });
       setHeldSlot(null);
       setVisitReason("");
@@ -121,6 +132,9 @@ export default function BookingPage() {
       setFeedback({ type: "err", text: apiErr?.message || "Помилка підтвердження запису." });
     }
   };
+
+  const slotItems = slotsData?.items || [];
+  const patientOptions = patientsData?.items || [];
 
   return (
     <div className="space-y-6">
@@ -147,7 +161,11 @@ export default function BookingPage() {
               : "border-rose-200 bg-rose-50 text-rose-800"
           }`}
         >
-          {feedback.type === "ok" ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertTriangle className="h-4 w-4 shrink-0" />}
+          {feedback.type === "ok" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+          )}
           <span>{feedback.text}</span>
         </div>
       )}
@@ -166,7 +184,9 @@ export default function BookingPage() {
           >
             <option value="">Усі спеціальності</option>
             {specialties.map((s) => (
-              <option key={s} value={s}>{s}</option>
+              <option key={s} value={s}>
+                {s}
+              </option>
             ))}
           </select>
         </div>
@@ -210,25 +230,45 @@ export default function BookingPage() {
         {!user.patient_id && (
           <div className="sm:col-span-2 lg:col-span-4">
             <label className="block text-xs font-semibold text-slate-600">
-              UUID Пацієнта (для запису оператором реєстратури)
+              Пацієнт (для оформлення запису співробітником клініки)
             </label>
-            <input
-              type="text"
-              value={overridePatientId}
-              onChange={(e) => setOverridePatientId(e.target.value)}
-              placeholder="Введіть UUID профілю пацієнта"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            {patientOptions.length > 0 ? (
+              <select
+                value={overridePatientId}
+                onChange={(e) => setOverridePatientId(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="">Оберіть пацієнта зі списку...</option>
+                {patientOptions.map((pat) => (
+                  <option key={pat.id} value={pat.id}>
+                    {pat.full_name} ({pat.phone})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={overridePatientId}
+                onChange={(e) => setOverridePatientId(e.target.value)}
+                placeholder="Введіть ідентифікатор профілю пацієнта"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            )}
           </div>
         )}
       </section>
 
-      {/* Heuristic Recommendations (FR-OPT-01, FR-OPT-02) */}
+      {/* Heuristic Recommendations */}
       {recsData && recsData.items.length > 0 && (
         <section className="rounded-2xl border border-medical-100 bg-medical-50/60 p-4">
-          <div className="mb-3 flex items-center gap-2 text-sm font-bold text-medical-900">
-            <Sparkles className="h-4 w-4 text-medical-600" />
-            Рекомендовані оптимальні слоти (FR-OPT: балансування та заповнення вікон)
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold text-medical-900">
+              <Sparkles className="h-4 w-4 text-medical-600" />
+              Рекомендовані оптимальні слоти
+            </div>
+            <span className="text-xs text-medical-700">
+              Автоматичний підбір часу з урахуванням завантаженості лікарів
+            </span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {recsData.items.map((rec) => (
@@ -239,16 +279,18 @@ export default function BookingPage() {
                 onClick={() => handleSelectAndHold(rec.slot)}
                 className="rounded-xl border border-medical-200 bg-white p-3 text-left shadow-sm transition hover:border-medical-600"
               >
-                <div className="text-xs font-semibold text-medical-700">
-                  {new Date(rec.slot.start_time).toLocaleString("uk-UA", {
-                    day: "2-digit",
-                    month: "2-digit",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-medical-700">
+                    {formatDateTimeUk(rec.slot.start_time)}
+                  </span>
+                  <span className="rounded-full bg-medical-50 px-2 py-0.5 text-[11px] font-semibold text-medical-800">
+                    {Math.round(rec.score * 100)}% підбір
+                  </span>
                 </div>
                 <div className="mt-1 text-sm font-semibold text-slate-900">{rec.slot.doctor_name}</div>
-                <div className="text-xs text-slate-500">Каб. {rec.slot.room_number} • Score {rec.score}</div>
+                <div className="text-xs text-slate-500">
+                  {rec.slot.specialty} • Каб. {rec.slot.room_number}
+                </div>
                 <div className="mt-1.5 text-[11px] text-emerald-700">{rec.reason}</div>
               </button>
             ))}
@@ -256,7 +298,7 @@ export default function BookingPage() {
         </section>
       )}
 
-      {/* Step 3: Confirmation Panel when slot held */}
+      {/* Step 3: Confirmation Panel */}
       {heldSlot && (
         <form
           onSubmit={handleConfirmBooking}
@@ -266,7 +308,8 @@ export default function BookingPage() {
             Крок 3: Підтвердження прийому — {heldSlot.slot.doctor_name}
           </h2>
           <p className="text-xs text-slate-600">
-            Слот: {new Date(heldSlot.slot.start_time).toLocaleString("uk-UA")} • Кабінет {heldSlot.slot.room_number}
+            Час візиту: {formatTimeRangeUk(heldSlot.slot.start_time, heldSlot.slot.end_time)} • Кабінет{" "}
+            {heldSlot.slot.room_number}
           </p>
           <div className="mt-3">
             <label htmlFor="visitReason" className="block text-sm font-medium text-slate-700">
@@ -290,7 +333,7 @@ export default function BookingPage() {
               disabled={booking}
               className="rounded-xl bg-medical-600 px-5 py-2 text-sm font-semibold text-white hover:bg-medical-700 disabled:opacity-50"
             >
-              {booking ? "Фіксація транзакції..." : "Підтвердити запис"}
+              {booking ? "Підтвердження запису..." : "Підтвердити запис"}
             </button>
             <button
               type="button"
@@ -303,44 +346,44 @@ export default function BookingPage() {
         </form>
       )}
 
-      {/* Step 2: Interactive Slot Grid (FR-BOK-01) */}
+      {/* Step 2: Slot Grid */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-slate-900">Сітка слотів розкладу</h2>
           <div className="flex flex-wrap gap-2 text-[11px] font-medium">
-            {Object.entries(STATUS_BADGE).map(([key, meta]) => (
-              <span key={key} className={`rounded-full border px-2.5 py-0.5 ${meta.classes}`}>
-                {meta.label}
-              </span>
-            ))}
+            {(Object.values(SlotStatus) as SlotStatus[]).map((statusKey) => {
+              const meta = SLOT_STATUS_META[statusKey];
+              return (
+                <span key={statusKey} className={`rounded-full border px-2.5 py-0.5 ${meta.badgeClasses}`}>
+                  {meta.label}
+                </span>
+              );
+            })}
           </div>
         </div>
 
         {slotsLoading ? (
           <p className="text-sm text-slate-500">Завантаження розкладу...</p>
+        ) : slotItems.length === 0 ? (
+          <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+            На обрані дати та фільтри слоти відсутні. Спробуйте розширити діапазон дат або обрати іншого лікаря.
+          </p>
         ) : (
           <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {(slotsData?.items || []).map((slot) => {
-              const badge = STATUS_BADGE[slot.status];
-              const isFree = slot.status === "FREE";
+            {slotItems.map((slot) => {
+              const meta = getSlotStatusMeta(slot.status);
+              const isFree = slot.status === SlotStatus.FREE;
               return (
                 <button
                   key={slot.id}
                   type="button"
                   disabled={!isFree || holding}
                   onClick={() => handleSelectAndHold(slot)}
-                  className={`rounded-xl border p-3 text-left transition ${badge.classes} disabled:cursor-not-allowed`}
+                  className={`rounded-xl border p-3 text-left transition ${meta.cardClasses} disabled:cursor-not-allowed`}
                 >
-                  <div className="flex items-center justify-between text-xs font-bold">
-                    <span>
-                      {new Date(slot.start_time).toLocaleString("uk-UA", {
-                        day: "2-digit",
-                        month: "2-digit",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                    <span>{badge.label}</span>
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                    <span className="tabular-nums">{formatTimeRangeUk(slot.start_time, slot.end_time)}</span>
+                    <span className="whitespace-nowrap">{meta.label}</span>
                   </div>
                   <div className="mt-1 text-sm font-semibold">{slot.doctor_name}</div>
                   <div className="text-xs opacity-80">

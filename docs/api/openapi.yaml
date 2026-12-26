@@ -355,6 +355,35 @@ paths:
         '404':
           $ref: '#/components/responses/404NotFound'
 
+  /patients:
+    get:
+      tags: [Structure]
+      summary: Список пацієнтів клініки (для реєстратури та керівника)
+      description: Повертає сторінку зареєстрованих пацієнтів із можливістю пошуку за ПІБ або телефоном.
+      operationId: listPatients
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: Пошук за ПІБ, телефоном або email
+          schema:
+            type: string
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Сторінка профілів пацієнтів
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPatients'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+
   /schedule/slots:
     get:
       tags: [Schedule]
@@ -859,7 +888,7 @@ paths:
           required: false
           description: Код події аудиту
           schema:
-            type: string
+            $ref: '#/components/schemas/AuditActionType'
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/LimitParam'
       responses:
@@ -914,6 +943,15 @@ components:
     AppointmentStatus:
       type: string
       enum: [SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED, NO_SHOW]
+
+    AuditActionType:
+      type: string
+      enum:
+        - APPOINTMENT_CREATED
+        - STATUS_CHANGED
+        - APPOINTMENT_RESCHEDULED
+        - DB_TIMEOUT_ROLLBACK
+        - SYSTEM_CHECK
 
     HealthResponse:
       type: object
@@ -1029,10 +1067,27 @@ components:
         department_id:
           type: string
           format: uuid
+        department_name:
+          type: string
         floor:
           type: integer
         is_active:
           type: boolean
+
+    Patient:
+      type: object
+      required: [id, full_name, phone]
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          nullable: true
 
     CreateRoomRequest:
       type: object
@@ -1378,6 +1433,20 @@ components:
           type: string
           format: uuid
           description: Проєкція doctor_id з пов'язаного запису SCHEDULE_SLOTS (3NF)
+        doctor_name:
+          type: string
+        specialty:
+          type: string
+        room_number:
+          type: string
+        patient_name:
+          type: string
+        slot_start_time:
+          type: string
+          format: date-time
+        slot_end_time:
+          type: string
+          format: date-time
         status:
           $ref: '#/components/schemas/AppointmentStatus'
         visit_reason:
@@ -1527,14 +1596,22 @@ components:
         performed_by:
           type: string
           format: uuid
-        action_type:
+        performed_by_email:
           type: string
+        performed_by_role:
+          $ref: '#/components/schemas/UserRole'
+        action_type:
+          $ref: '#/components/schemas/AuditActionType'
         old_status:
           type: string
           nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AppointmentStatus'
         new_status:
           type: string
           nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AppointmentStatus'
         ip_address:
           type: string
         details:
@@ -1591,6 +1668,25 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Doctor'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+
+    PaginatedPatients:
+      type: object
+      required: [items, total, page, limit]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Patient'
         total:
           type: integer
           minimum: 0

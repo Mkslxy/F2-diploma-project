@@ -11,7 +11,7 @@ from apps.accounts.models import UserRole
 
 
 class IsClinicManager(BasePermission):
-    message = "Доступ дозволено лише ролі ClinicManager."
+    message = "Доступ дозволено лише керівнику клініки."
 
     def has_permission(self, request: Request, view: Any) -> bool:
         return bool(
