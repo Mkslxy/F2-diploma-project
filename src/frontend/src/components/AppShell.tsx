@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Activity, Calendar, ClipboardList, LogOut, ShieldCheck, Stethoscope, Building2 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { clearSession } from "@/store/authSlice";
-import { useLogoutMutation } from "@/store/medcenterApi";
+import { medcenterApi, useLogoutMutation } from "@/store/medcenterApi";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -21,6 +21,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       // ignore network error on logout
     }
     dispatch(clearSession());
+    dispatch(medcenterApi.util.resetApiState());
     router.push("/login");
   };
 

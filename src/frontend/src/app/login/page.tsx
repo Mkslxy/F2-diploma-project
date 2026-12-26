@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { KeyRound } from "lucide-react";
 import { useAppDispatch } from "@/store/hooks";
 import { setAccessToken, setUser } from "@/store/authSlice";
-import { useLazyGetCurrentUserQuery, useLoginMutation } from "@/store/medcenterApi";
+import { medcenterApi, useLazyGetCurrentUserQuery, useLoginMutation } from "@/store/medcenterApi";
 import type { ErrorResponse } from "@/types/api";
 
 const DEMO_ACCOUNTS = [
@@ -30,6 +30,7 @@ export default function LoginPage() {
     setErrorMsg(null);
     try {
       const tokenRes = await login({ email, password }).unwrap();
+      dispatch(medcenterApi.util.resetApiState());
       dispatch(setAccessToken(tokenRes.access_token));
       const user = await fetchMe().unwrap();
       dispatch(setUser(user));
