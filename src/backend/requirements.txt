@@ -1,0 +1,29 @@
+# Core web framework
+Django==5.1.5
+djangorestframework==3.15.2
+django-cors-headers==4.6.0
+
+# Database & PgBouncer compatibility
+psycopg[binary]==3.2.4
+
+# Redis & Async Tasks
+redis==5.2.1
+celery==5.4.0
+flower==2.0.1
+
+# Security & Cryptography (Argon2id, RS256 JWT, AES-256-GCM)
+argon2-cffi==23.1.0
+PyJWT==2.10.1
+cryptography==44.0.0
+
+# Observability & Production Server
+gunicorn==23.0.0
+django-prometheus==2.3.1
+
+# Testing, Linting & AppSec
+pytest==8.3.4
+pytest-django==4.9.0
+pytest-cov==6.0.0
+fakeredis==2.26.2
+ruff==0.9.3
+bandit==1.8.2
