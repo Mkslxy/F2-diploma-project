@@ -2,7 +2,7 @@ import http from 'k6/http';
 import { check } from 'k6';
 import { Counter } from 'k6/metrics';
 
-const BASE_URL = __ENV.API_BASE_URL || 'http://localhost:8000/api/v1';
+const BASE_URL = __ENV.API_BASE_URL || 'http://127.0.0.1:8000/api/v1';
 const PATIENT_EMAIL = __ENV.K6_PATIENT_EMAIL || 'patient1@medcenter.local';
 const PATIENT_PASSWORD = __ENV.K6_PATIENT_PASSWORD || 'MedCenter2026!';
 
@@ -20,6 +20,7 @@ export const options = {
     },
   },
   thresholds: {
+    checks: ['rate==1'],
     http_req_duration: ['p(95)<=250'],
     hold_success: ['count==1'],
     hold_conflict: ['count==99'],
@@ -83,7 +84,9 @@ export default function (data) {
     }
     check(bookRes, { 'winner booked 201': (r) => r.status === 201 });
   } else {
-    holdConflict.add(1);
+    if (holdRes.status === 409) {
+      holdConflict.add(1);
+    }
     check(holdRes, { 'loser rejected 409': (r) => r.status === 409 });
   }
 }

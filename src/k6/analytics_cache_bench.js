@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check } from 'k6';
 
-const BASE_URL = __ENV.API_BASE_URL || 'http://localhost:8000/api/v1';
+const BASE_URL = __ENV.API_BASE_URL || 'http://127.0.0.1:8000/api/v1';
 const MANAGER_EMAIL = __ENV.K6_MANAGER_EMAIL || 'manager@medcenter.local';
 const MANAGER_PASSWORD = __ENV.K6_MANAGER_PASSWORD || 'MedCenter2026!';
 

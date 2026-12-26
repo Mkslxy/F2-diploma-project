@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check } from 'k6';
 
-const BASE_URL = __ENV.API_BASE_URL || 'http://localhost:8000/api/v1';
+const BASE_URL = __ENV.API_BASE_URL || 'http://127.0.0.1:8000/api/v1';
 const USER_EMAIL = __ENV.K6_EMAIL || 'patient1@medcenter.local';
 const USER_PASSWORD = __ENV.K6_PASSWORD || 'MedCenter2026!';
 
@@ -45,6 +45,6 @@ export default function (data) {
   );
   check(res, {
     'status is 200': (r) => r.status === 200,
-    'has paginated items': (r) => Array.isArray(r.json('items')),
+    'has paginated items': (r) => r.status === 200 && Array.isArray(r.json('items')),
   });
 }
